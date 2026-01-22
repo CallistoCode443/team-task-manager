@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+    <script th:src="@{/js/register.js}" defer></script>
+    <title>TeamTaskManager | Register</title>
+</head>
+
+<body>
+    <div class="auth-container">
+        <div class="auth-card">
+            <div class="auth-logo">TeamTaskManager</div>
+            <div class="auth-subtitle">Create your account</div>
+            <form class="register-form" id="registerForm">
+                <div class="auth-form-group">
+                    <label class="auth-label">Full Name</label>
+                    <input type="text" class="auth-input" name="username" placeholder="Mike Vazovski" required>
+                </div>
+                <div class="auth-form-group">
+                    <label class="auth-label">Email</label>
+                    <input type="email" class="auth-input" name="email" placeholder="you@example.com" required>
+                </div>
+                <div class="auth-form-group">
+                    <label class="auth-label">Password</label>
+                    <input type="password" class="auth-input" name="password" placeholder="••••••••" required>
+                </div>
+                <button class="auth-btn" type="submit">Create Account</button>
+            </form>
+            <div class="auth-link">
+                Don't have an account?
+                <a th:href="@{/login}" class="show-login">Sign in</a>
+            </div>
+        </div>
+    </div>
+</body>
+
+</html>
