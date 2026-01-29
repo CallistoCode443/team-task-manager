@@ -24,24 +24,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response,
             @NonNull FilterChain filterChain)
             throws ServletException, IOException {
-        String token = tokenProvider.resolveToken(request);
-        if (StringUtils.hasText(token) && tokenProvider.validateToken(token)) {
-            Authentication auth = tokenProvider.getAuthentication(token);
-            SecurityContextHolder.getContext().setAuthentication(auth);
+        if (request.getRequestURI().startsWith("/api") && !request.getRequestURI().startsWith("/api/auth")) {
+            String token = tokenProvider.resolveToken(request);
+            if (StringUtils.hasText(token) && tokenProvider.validateToken(token)) {
+                Authentication auth = tokenProvider.getAuthentication(token);
+                SecurityContextHolder.getContext().setAuthentication(auth);
+            } else {
+                SecurityContextHolder.clearContext();
+            }
         }
         filterChain.doFilter(request, response);
     }
 
     @Override
     protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
-        String path = request.getRequestURI();
-        return path.equals("/")
-                || path.startsWith("/login")
-                || path.startsWith("/register")
-                || path.startsWith("/dashboard")
-                || path.startsWith("/api/auth")
-                || path.startsWith("/css")
-                || path.startsWith("/js")
-                || path.startsWith("/images");
+        return !request.getRequestURI().startsWith("/api");
     }
 }
