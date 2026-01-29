@@ -1,5 +1,6 @@
 package com.example.teamtaskmanager.services;
 
+import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.http.HttpStatus;
@@ -21,6 +22,13 @@ public class UserService {
 
     public Optional<User> findByEmail(String email) {
         return userRepository.findByEmail(email);
+    }
+
+    public User getById(Long userId) {
+        Objects.requireNonNull(userId, "userId cannot be null");
+
+        return userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "пользователь с таким id найден"));
     }
 
     public User getByEmail(String email) {
