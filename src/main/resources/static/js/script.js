@@ -8,6 +8,9 @@ const teamsList = document.getElementById('teamsList');
 const teamsCount = document.getElementById('teamsCount');
 const createTeamBtn = document.getElementById('createTeamBtn');
 const createTeamForm = document.getElementById('createTeamForm');
+const userMenu = document.querySelector('.user-menu');
+const userDropdown = document.getElementById('userDropdown');
+const userDropdownIcon = document.getElementById('userDropdownIcon');
 
 async function authenticatedFetch(url, options = {}) {
     let token = sessionStorage.getItem('accessToken');
@@ -21,7 +24,8 @@ async function authenticatedFetch(url, options = {}) {
 
     if (response.status === 401 || response.status === 403) {
         const refreshResponse = await fetch('/api/auth/refresh', {
-            method: 'POST'
+            method: 'POST',
+            credentials: 'include'
         });
 
         if (refreshResponse.ok) {
@@ -193,6 +197,39 @@ if (teamSwitcher) {
     });
 }
 
+if (userMenu) {
+    userMenu.addEventListener('click', function (e) {
+        e.stopPropagation();
+        userDropdown.classList.toggle('active');
+        userDropdownIcon.classList.toggle('fa-angle-up');
+    })
+}
+
+document.addEventListener('click', function (e) {
+    if (userMenu && userDropdown &&
+        !userMenu.contains(e.target) &&
+        !userDropdown.contains(e.target)) {
+        userDropdown.classList.remove('active');
+        userDropdownIcon.classList.remove('fa-angle-up');
+        userDropdownIcon.classList.add('fa-angle-down');
+    }
+});
+
+async function logout() {
+    try {
+        await fetch('/api/auth/logout', {
+            method: 'POST',
+            credentials: 'include'
+        });
+
+        sessionStorage.removeItem('accessToken');
+        window.location.href = '/login';
+    } catch (error) {
+        console.error('Failed to logout:', error);
+        window.location.href = '/login';
+    }
+}
+
 if (teamsList) {
     teamsList.addEventListener('click', function (e) {
         const teamItem = e.target.closest('.team-item');
@@ -232,7 +269,7 @@ function closeCreateTeamModal() {
     document.getElementById('createTeamError').style.display = 'none';
 }
 
-document.addEventListener('click', function(e) {
+document.addEventListener('click', function (e) {
     const modal = document.getElementById('createTeamModal');
     if (e.target === modal) {
         closeCreateTeamModal();
@@ -251,13 +288,13 @@ async function createTeam(teamName) {
 
         if (response.ok) {
             const teamId = await response.json();
-            
+
             closeCreateTeamModal();
-            
+
             await loadUserData();
-            
+
             alert(`Команда "${teamName}" успешно создана!`);
-            
+
             return teamId;
         } else {
             const error = await response.json();
@@ -272,18 +309,18 @@ async function createTeam(teamName) {
 }
 
 if (createTeamForm) {
-    createTeamForm.addEventListener('submit', async function(e) {
+    createTeamForm.addEventListener('submit', async function (e) {
         e.preventDefault();
-        
+
         const teamName = document.getElementById('teamNameInput').value.trim();
-        
+
         if (!teamName) {
             const errorDiv = document.getElementById('createTeamError');
             errorDiv.textContent = 'Введите название команды';
             errorDiv.style.display = 'block';
             return;
         }
-        
+
         await createTeam(teamName);
     });
 }

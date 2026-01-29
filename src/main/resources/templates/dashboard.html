@@ -10,10 +10,6 @@
     <title>TeamTaskManager | Dashboard</title>
 </head>
 
-<style>
-
-</style>
-
 <body>
     <!-- HEADER -->
     <header class="header">
@@ -60,7 +56,14 @@
                 <div>
                     <div class="user-username" id="username">Unknown</div>
                 </div>
-                <i class="fa-solid fa-angle-down"></i>
+                <i class="fa-solid fa-angle-down" id="userDropdownIcon"></i>
+            </div>
+
+            <div class="user-dropdown" id="userDropdown">
+                <button class="logout-btn" id="logoutBtn" onclick="logout()">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                    Выйти
+                </button>
             </div>
         </div>
     </header>
