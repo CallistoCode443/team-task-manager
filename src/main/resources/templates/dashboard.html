@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+    <script th:src="@{/js/script.js}" defer></script>
+    <title>TeamTaskManager | Dashboard</title>
+</head>
+
+<style>
+
+</style>
+
+<body>
+    <!-- HEADER -->
+    <header class="header">
+        <div class="header-left">
+            <div class="logo">
+                <i class="fa-solid fa-list-check"></i>
+                <span>TeamTaskManager</span>
+            </div>
+        </div>
+
+        <div class="header-center">
+            <div class="team-switcher" id="teamSwitcher">
+                <div class="current-team">
+                    <div class="team-name">Нет команд</div>
+                    <span class="team-role">-</span>
+                </div>
+                <i class="fas fa-chevron-down" id="teamSwitcherIcon"></i>
+            </div>
+
+            <div class="teams-dropdown" id="teamsDropdown">
+                <div class="dropdown-header">
+                    <span>Мои команды</span>
+                    <span class="badge" id="teamsCount">0 команд</span>
+                </div>
+
+                <div class="teams-list" id="teamsList">
+                    <!-- Команды будут загружаться динамически -->
+
+                    <button class="create-team-btn" id="createTeamBtn">
+                        <i class="fas fa-plus-circle"></i> Создать новую команду
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="header-right">
+            <div class="notifications">
+                <i class="fa-solid fa-bell"></i>
+                <!-- TODO: количество уведомлений -->
+                <span class="notification-badge"></span>
+            </div>
+            <div class="user-menu">
+                <!-- TODO: сделать динамичские аватарки -->
+                <img class="user-avatar" th:src="@{/images/unknown-user-avatar.webp}" alt="UN">
+                <div>
+                    <div class="user-username" id="username">Unknown</div>
+                </div>
+                <i class="fa-solid fa-angle-down"></i>
+            </div>
+        </div>
+    </header>
+
+    <div class="modal-overlay" id="createTeamModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title">Создать новую команду</h2>
+                <button class="close-btn" onclick="closeCreateTeamModal()">×</button>
+            </div>
+
+            <form id="createTeamForm">
+                <div class="form-group">
+                    <label class="form-label">Название команды *</label>
+                    <input type="text" class="form-input" id="teamNameInput" placeholder="Например: Команда разработки"
+                        required maxlength="100">
+                </div>
+
+                <div id="createTeamError" class="error-message" style="display: none;"></div>
+
+                <div class="btn-group">
+                    <button type="button" class="btn btn-secondary" onclick="closeCreateTeamModal()">
+                        Отмена
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        Создать команду
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</body>
+
+</html>

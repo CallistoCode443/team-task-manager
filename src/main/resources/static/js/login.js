@@ -18,8 +18,6 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
             const result = await response.json();
 
             sessionStorage.setItem('accessToken', result.accessToken);
-            
-            const token = 
 
             window.location.href = '/dashboard';
         } else {
