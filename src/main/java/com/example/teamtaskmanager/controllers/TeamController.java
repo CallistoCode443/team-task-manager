@@ -5,7 +5,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.example.teamtaskmanager.dtos.TeamCreateDto;
 import com.example.teamtaskmanager.dtos.TeamMemberResponseDto;
-import com.example.teamtaskmanager.entities.TeamMember;
 import com.example.teamtaskmanager.security.CustomUserDetails;
 import com.example.teamtaskmanager.services.TeamService;
 
