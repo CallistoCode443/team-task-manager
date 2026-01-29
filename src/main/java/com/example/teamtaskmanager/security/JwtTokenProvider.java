@@ -44,10 +44,9 @@ public class JwtTokenProvider {
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
-    public String generateAccessToken(User user) {
+    public String generateAccessToken(User user, List<String> authorities) {
         Instant now = Instant.now();
         Instant expiresAt = now.plus(accessTokenDuration);
-        List<String> authorities = extractAuthorities(user);
 
         return Jwts.builder().subject(user.getEmail()).claim("userId", user.getId()).claim("auth", authorities)
                 .issuedAt(Date.from(now))
@@ -87,12 +86,6 @@ public class JwtTokenProvider {
 
     private Claims getAllClaimsFromToken(String token) {
         return Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
-    }
-
-    private List<String> extractAuthorities(User user) {
-        return user.getMemberships().stream()
-                .map(m -> "TEAM_" + m.getTeam().getId() + "_" + m.getRole().name())
-                .collect(Collectors.toList());
     }
 
     public boolean validateToken(String token) {

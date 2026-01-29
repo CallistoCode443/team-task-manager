@@ -18,13 +18,14 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class CustomUserDetailsService implements UserDetailsService {
     private final UserService userService;
+    private final TeamService teamService;
 
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
         User user = userService.getByEmail(email);
 
-        List<SimpleGrantedAuthority> authorities = user.getMemberships().stream()
-                .map(m -> new SimpleGrantedAuthority("TEAM_" + m.getTeam().getId() + "_" + m.getRole().name()))
+        List<SimpleGrantedAuthority> authorities = teamService.getUserAuthorities(user.getId()).stream()
+                .map(SimpleGrantedAuthority::new)
                 .collect(Collectors.toList());
 
         return new CustomUserDetails(user.getId(), user.getEmail(), user.getPassword(), authorities);
