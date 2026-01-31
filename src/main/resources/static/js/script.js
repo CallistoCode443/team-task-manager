@@ -122,6 +122,9 @@ function renderTeams(teams) {
                     <span class="${roleClass}">${roleText}</span>
                 </div>
             </div>
+            <button class="team-action-btn" onclick="openInviteModal()" title="Пригласить участников">
+                <i class="fas fa-user-plus"></i>
+            </button>
         `;
 
         teamsList.appendChild(teamItem);
@@ -323,6 +326,102 @@ if (createTeamForm) {
 
         await createTeam(teamName);
     });
+}
+
+async function openInviteModal() {
+    document.getElementById('inviteModal').classList.add('active');
+    document.getElementById('teamsDropdown').classList.remove('active');
+
+    await loadActiveInvites(currentTeamId);
+}
+
+function closeInviteModal() {
+    document.getElementById('inviteModal').classList.remove('active');
+}
+
+async function copyInviteLink() {
+    const linkInput = document.getElementById('inviteLink');
+    try {
+        linkInput.select();
+
+        await navigator.clipboard.writeText(linkInput.value);
+    } catch (error) {
+        console.error('Failed to clipboard', error);
+    }
+}
+
+async function generateInvite() {
+    let maxUses = document.getElementById('linkMaxUses').value;
+    let expiresInDays = document.getElementById('linkExpiry').value;
+
+    maxUses = maxUses === "0" ? null : parseInt(maxUses);
+    const expiresInHours = expiresInDays === "0" ? null : parseInt(expiresInDays) * 24;
+
+    await createInviteLink(currentTeamId, maxUses, expiresInHours);
+}
+
+async function createInviteLink(teamId, maxUses, expiresInHours) {
+    const response = await authenticatedFetch(`/api/teams/${teamId}/invites`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ maxUses, expiresInHours })
+    });
+
+    const invite = await response.json();
+
+    const inviteLink = document.getElementById('inviteLink');
+    inviteLink.value = invite.fullUrl;
+    await loadActiveInvites(currentTeamId);
+
+    console.log(`Invite link: ${invite.fullUrl}\nExpires: ${invite.expiresAt || 'Never'}\nMax uses: ${invite.maxUses || 'Unlimited'}`)
+}
+
+async function loadActiveInvites(teamId) {
+    const response = await authenticatedFetch(`/api/teams/${teamId}/invites`);
+    const invites = await response.json();
+
+    const container = document.getElementById('activeLinks');
+
+    container.querySelectorAll('.active-link-item').forEach(el => el.remove());
+
+    invites.forEach(invite => {
+        const item = createInviteElement(invite);
+        container.appendChild(item);
+    });
+}
+
+function createInviteElement(invite) {
+    const div = document.createElement('div');
+    div.className = 'active-link-item';
+
+    const expiresIn = invite.expiresAt
+        ? Math.ceil((new Date(invite.expiresAt) - Date.now()) / (1000 * 60 * 60 * 24))
+        : '∞';
+
+    const maxUsesText = invite.maxUses ? `Лимит: ${invite.maxUses}` : 'Без лимита';
+
+    div.innerHTML = `
+        <div class="active-link-info">
+            <div class="active-link-code">${invite.token}</div>
+            <div class="active-link-meta">
+                Использована ${invite.currentUses} раз • ${maxUsesText} • Истекает через ${expiresIn} дней
+            </div>
+        </div>
+        <button class="btn-icon-danger" onclick="revokeLink(${invite.id})" title="Отозвать">
+            <i class="fas fa-trash"></i>
+        </button>
+    `;
+    return div;
+}
+
+async function revokeLink(inviteId) {
+    if (!confirm('Отозвать ссылку?')) return;
+
+    await authenticatedFetch(`/api/teams/${currentTeamId}/invites/${inviteId}`, {
+        method: 'DELETE'
+    });
+
+    await loadActiveInvites(currentTeamId);
 }
 
 document.addEventListener('DOMContentLoaded', function () {

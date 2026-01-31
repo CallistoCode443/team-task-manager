@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Присоединение к команде...</title>
+</head>
+
+<body>
+
+    <body>
+        <p>Присоединяемся к команде...</p>
+        <script th:inline="javascript">
+            (async () => {
+                // спасибо валидатору VSCODE, оно ругается на thymeleaf, но код работает
+                const token = /*[[${inviteToken}]]*/ '';
+                try {
+                    const refreshResponse = await fetch('/api/auth/refresh', {
+                        method: 'POST',
+                        credentials: 'include'
+                    });
+
+                    if (refreshResponse.ok) {
+                        const data = await refreshResponse.json();
+                        sessionStorage.setItem('accessToken', data.accessToken);
+                        await fetch('/api/teams/invites/accept', {
+                            method: 'POST',
+                            headers: {
+                                'Authorization': 'Bearer ' + data.accessToken,
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({ token: token })
+                        });
+
+                        window.location.href = '/dashboard';
+                    } else {
+                        window.location.href = '/login';
+                    }
+                } catch (error) {
+                    alert('Ошибка: ' + error.message);
+                    window.location.href = '/login';
+                }
+            })();
+        </script>
+    </body>
+</body>
+
+</html>

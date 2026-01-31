@@ -37,10 +37,6 @@
 
                 <div class="teams-list" id="teamsList">
                     <!-- Команды будут загружаться динамически -->
-
-                    <button class="create-team-btn" id="createTeamBtn">
-                        <i class="fas fa-plus-circle"></i> Создать новую команду
-                    </button>
                 </div>
             </div>
         </div>
@@ -82,8 +78,6 @@
                         required maxlength="100">
                 </div>
 
-                <div id="createTeamError" class="error-message" style="display: none;"></div>
-
                 <div class="btn-group">
                     <button type="button" class="btn btn-secondary" onclick="closeCreateTeamModal()">
                         Отмена
@@ -93,6 +87,83 @@
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="inviteModal">
+        <div class="modal modal-large">
+            <div class="modal-header">
+                <h2 class="modal-title">Пригласить участников</h2>
+                <button class="close-btn" onclick="closeInviteModal()">×</button>
+            </div>
+
+            <div class="tabs">
+                <button class="tab-btn active">
+                    <i class="fas fa-link"></i> Пригласительная ссылка
+                </button>
+            </div>
+
+            <div class="tab-content active" id="linkTab">
+                <div class="invite-link-section">
+                    <p class="invite-description">
+                        <i class="fas fa-info-circle"></i>
+                        Поделитесь этой ссылкой с людьми, которых хотите пригласить в команду.
+                    </p>
+
+                    <div class="invite-link-box">
+                        <input type="text" class="invite-link-input" id="inviteLink"
+                            value="https://teamtaskmanager.com/invite/abc123xyz456" readonly>
+                        <button class="btn btn-icon" onclick="copyInviteLink()" title="Копировать">
+                            <i class="fas fa-copy"></i>
+                        </button>
+                    </div>
+
+                    <div class="invite-actions">
+                        <button class="btn btn-secondary" onclick="generateInvite()">
+                            <i class="fas fa-refresh"></i> Создать новую ссылку
+                        </button>
+                        <!-- TODO: Добавить возможость отправить ссылку в мессенджеры и т.д. -->
+                        <button class="btn btn-secondary">
+                            <i class="fas fa-share-nodes"></i> Поделиться
+                        </button>
+                    </div>
+
+                    <div class="invite-settings">
+                        <h3 class="settings-title">Настройки приглашения</h3>
+
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <label class="setting-label">Срок действия</label>
+                                <span class="setting-description">Ссылка перестанет работать через указанное
+                                    время</span>
+                            </div>
+                            <select class="setting-select" id="linkExpiry">
+                                <option value="1">1 день</option>
+                                <option value="7" selected>7 дней</option>
+                                <option value="30">30 дней</option>
+                                <option value="0">Без ограничений</option>
+                            </select>
+                        </div>
+
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <label class="setting-label">Максимум использований</label>
+                                <span class="setting-description">Сколько раз можно использовать эту ссылку</span>
+                            </div>
+                            <select class="setting-select" id="linkMaxUses">
+                                <option value="1">1 раз</option>
+                                <option value="5">5 раз</option>
+                                <option value="10">10 раз</option>
+                                <option value="0" selected>Без ограничений</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="active-links" id="activeLinks">
+                        <h3 class="settings-title">Активные ссылки</h3>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </body>
