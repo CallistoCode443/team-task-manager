@@ -55,4 +55,8 @@ public class TeamService {
             tm.getJoinedAt()
         )).collect(Collectors.toList());
     }
+
+    public List<TeamMember> getTeamMembers(Long teamId) {
+        return teamMemberRepository.findAllByTeamId(teamId);
+    }
 }

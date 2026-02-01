@@ -7,8 +7,10 @@ import com.example.teamtaskmanager.dtos.AcceptInviteDto;
 import com.example.teamtaskmanager.dtos.CreateInviteDto;
 import com.example.teamtaskmanager.dtos.TeamCreateDto;
 import com.example.teamtaskmanager.dtos.TeamInviteDto;
+import com.example.teamtaskmanager.dtos.TeamMemberForSelectDto;
 import com.example.teamtaskmanager.dtos.TeamMemberResponseDto;
 import com.example.teamtaskmanager.entities.TeamInvite;
+import com.example.teamtaskmanager.entities.TeamMember;
 import com.example.teamtaskmanager.entities.User;
 import com.example.teamtaskmanager.security.CustomUserDetails;
 import com.example.teamtaskmanager.services.TeamInviteService;
@@ -65,14 +67,14 @@ public class TeamController {
 
         TeamInvite invite = teamInviteService.createInvite(teamId, user, dto.getMaxUses(), expiresInHours);
 
-        return ResponseEntity.ok(toDto(invite));
+        return ResponseEntity.ok(toInviteDto(invite));
     }
 
     @GetMapping("/{teamId}/invites")
     public ResponseEntity<List<TeamInviteDto>> getTeamInvites(@PathVariable @NonNull Long teamId,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         List<TeamInvite> invites = teamInviteService.getTeamInvites(teamId);
-        return ResponseEntity.ok(invites.stream().map(this::toDto).toList());
+        return ResponseEntity.ok(invites.stream().map(this::toInviteDto).toList());
     }
 
     @DeleteMapping("/{teamId}/invites/{inviteId}")
@@ -90,7 +92,18 @@ public class TeamController {
         return ResponseEntity.ok().build();
     }
 
-    private TeamInviteDto toDto(TeamInvite invite) {
+    @GetMapping("/{teamId}/members")
+    public ResponseEntity<List<TeamMemberForSelectDto>> getTeamMembers(@PathVariable Long teamId) {
+        List<TeamMemberForSelectDto> teamMembers = teamService.getTeamMembers(teamId).stream().map(this::toMemberDto)
+                .toList();
+        return ResponseEntity.ok(teamMembers);
+    }
+
+    private TeamMemberForSelectDto toMemberDto(TeamMember member) {
+        return new TeamMemberForSelectDto(member.getUser().getId(), member.getUser().getUsername(), member.getRole());
+    }
+
+    private TeamInviteDto toInviteDto(TeamInvite invite) {
         return new TeamInviteDto(
                 invite.getId(),
                 invite.getToken(),

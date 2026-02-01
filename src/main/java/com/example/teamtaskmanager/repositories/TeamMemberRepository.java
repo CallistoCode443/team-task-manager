@@ -18,4 +18,6 @@ public interface TeamMemberRepository extends JpaRepository<TeamMember, Long> {
     List<TeamMember> findAllByUserIdWithTeam(@Param("userId") Long userId);
     
     boolean existsByUserIdAndTeamId(Long userId, Long teamId);
+
+    List<TeamMember> findAllByTeamId(Long teamId);
 }
