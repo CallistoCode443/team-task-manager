@@ -2,6 +2,7 @@ package com.example.teamtaskmanager.entities;
 
 import java.time.Instant;
 
+import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.CurrentTimestamp;
 
 import jakarta.persistence.Column;
@@ -34,7 +35,7 @@ public class TeamInvite {
     @JoinColumn(name = "created_by", nullable = false)
     private User createdBy;
 
-    @CurrentTimestamp
+    @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
