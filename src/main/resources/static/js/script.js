@@ -181,13 +181,8 @@ function selectTeam(teamId) {
         selectedTeam.classList.add('active');
     }
 
+    loadTasks();
     updateCurrentTeamDisplay();
-    loadTeamData(teamId);
-}
-
-function loadTeamData(teamId) {
-    console.log(`Загружаем данные для команды ID: ${teamId}`);
-    // Здесь будет загрузка задач, участников и т.д.
 }
 
 if (teamSwitcher) {
@@ -332,6 +327,7 @@ async function openInviteModal() {
     document.getElementById('inviteModal').classList.add('active');
     document.getElementById('teamsDropdown').classList.remove('active');
 
+    await createInviteLink(currentTeamId, 5, 24);
     await loadActiveInvites(currentTeamId);
 }
 
@@ -424,6 +420,360 @@ async function revokeLink(inviteId) {
     await loadActiveInvites(currentTeamId);
 }
 
+function openModal(modalId) {
+    document.getElementById(modalId).classList.add('active');
+}
+
+function closeModal(modalId) {
+    document.getElementById(modalId).classList.remove('active');
+}
+
+let currentTab = 'my-tasks';
+let currentStatus = null;
+let currentPriority = null;
+let allTasks = [];
+
+async function loadTasks() {
+    if (!currentTeamId) {
+        console.warn('No team selected');
+        return;
+    }
+
+    const params = new URLSearchParams({
+        teamId: currentTeamId,
+        tab: currentTab
+    });
+
+    if (currentStatus && currentStatus !== 'ALL') {
+        params.append('status', currentStatus);
+    }
+
+    if (currentPriority && currentPriority !== 'ALL') {
+        params.append('priority', currentPriority);
+    }
+
+    try {
+        const response = await authenticatedFetch(`/api/tasks?${params.toString()}`);
+        allTasks = await response.json();
+
+        renderTasks(allTasks);
+        updateTaskCounts();
+    } catch (error) {
+        console.error('Failed to load tasks:', error);
+    }
+}
+
+function renderTasks(tasks) {
+    const container = document.getElementById('tasksContainer');
+    container.innerHTML = '';
+
+    if (tasks.length === 0) {
+        container.innerHTML = '<div class="no-tasks">Нет задач</div>';
+        return;
+    }
+
+    tasks.forEach(task => {
+        const card = createTaskCard(task);
+        container.appendChild(card);
+    });
+}
+
+function createTaskCard(task) {
+    const card = document.createElement('div');
+    card.className = `task-card priority-${task.priority.toLowerCase()}`;
+    card.dataset.taskId = task.taskId;
+    card.onclick = () => openTaskDetailModal(task.taskId);
+
+    const statusClass = `status-${task.status.toLowerCase()}`;
+    const statusText = task.status.replace('_', ' ');
+
+    const assigneeName = task.assignedToUsername || 'Не назначено';
+    const dueDate = task.dueDate ? new Date(task.dueDate).toLocaleDateString('ru-RU', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric'
+    }) : 'Нет срока';
+
+    card.innerHTML = `
+        <div class="task-header">
+            <div class="task-title">${escapeHtml(task.title)}</div>
+            <div class="task-status ${statusClass}">${statusText}</div>
+        </div>
+        <div class="task-description">
+            ${escapeHtml(task.description || 'Нет описания')}
+        </div>
+        <div class="task-footer">
+            <div class="task-meta">
+                <div class="task-assignee">
+                    <img class="assignee-avatar" src="/images/unknown-user-avatar.webp" alt="Avatar">
+                    <span>${escapeHtml(assigneeName)}</span>
+                </div>
+            </div>
+            <div class="task-date">
+                📅 ${dueDate}
+            </div>
+        </div>
+    `;
+
+    return card;
+}
+
+async function updateTaskCounts() {
+    try {
+        const [myTasks, createdTasks, allTeamTasksData] = await Promise.all([
+            authenticatedFetch(`/api/tasks?teamId=${currentTeamId}&tab=my-tasks`).then(r => r.json()),
+            authenticatedFetch(`/api/tasks?teamId=${currentTeamId}&tab=created-by-me`).then(r => r.json()),
+            authenticatedFetch(`/api/tasks?teamId=${currentTeamId}&tab=all-tasks`).then(r => r.json())
+        ]);
+
+        document.getElementById('myTaskCount').textContent = myTasks.length;
+        document.getElementById('createdTaskCount').textContent = createdTasks.length;
+        document.getElementById('allTeamTasks').textContent = allTeamTasksData.length;
+    } catch (error) {
+        console.error('Failed to update task counts:', error);
+    }
+}
+
+document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', function () {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        this.classList.add('active');
+
+        currentTab = this.dataset.tab;
+        loadTasks();
+    });
+});
+
+document.querySelectorAll('.filter-btn[data-status]').forEach(btn => {
+    btn.addEventListener('click', function () {
+        document.querySelectorAll('.filter-btn[data-status]').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+
+        currentStatus = this.dataset.status === 'ALL' ? null : this.dataset.status;
+        loadTasks();
+    });
+});
+
+document.getElementById('priorityFilter').addEventListener('change', function () {
+    currentPriority = this.value === 'ALL' ? null : this.value;
+    loadTasks();
+});
+
+
+document.getElementById('createTaskForm').addEventListener('submit', async function (e) {
+    e.preventDefault();
+
+    const formData = {
+        teamId: currentTeamId,
+        title: this.querySelector('input[placeholder="Enter task title..."]').value,
+        description: this.querySelector('textarea').value || null,
+        assignedToId: parseInt(this.querySelector('.form-select').value) || null,
+        priority: this.querySelectorAll('.form-select')[1].value,
+        dueDate: this.querySelector('input[type="date"]').value
+            ? new Date(this.querySelector('input[type="date"]').value).toISOString()
+            : null
+    };
+
+    try {
+        const response = await authenticatedFetch('/api/tasks', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(formData)
+        });
+
+        if (response.ok) {
+            closeModal('createTaskModal');
+            this.reset();
+            await loadTasks();
+        } else {
+            const error = await response.json();
+            alert('Ошибка создания задачи: ' + (error.message || 'Неизвестная ошибка'));
+        }
+    } catch (error) {
+        console.error('Failed to create task:', error);
+        alert('Не удалось создать задачу');
+    }
+});
+
+
+async function loadTeamMembers() {
+    if (!currentTeamId) return;
+
+    try {
+        const response = await authenticatedFetch(`/api/teams/${currentTeamId}/members`);
+        const members = await response.json();
+
+        const select = document.querySelector('#createTaskForm .form-select');
+        select.innerHTML = '<option value="">Select assignee...</option>';
+
+        members.forEach(member => {
+            const option = document.createElement('option');
+            option.value = member.userId;
+            option.textContent = member.username || member.email;
+            select.appendChild(option);
+        });
+    } catch (error) {
+        console.error('Failed to load team members:', error);
+    }
+}
+
+async function openTaskDetailModal(taskId) {
+    try {
+        const response = await authenticatedFetch(`/api/tasks/${taskId}`);
+        const task = await response.json();
+
+        let modal = document.getElementById('taskDetailModal');
+        if (!modal) {
+            modal = createTaskDetailModal();
+            document.body.appendChild(modal);
+        }
+
+        fillTaskDetailModal(task);
+        modal.classList.add('active');
+    } catch (error) {
+        console.error('Failed to load task details:', error);
+        alert('Не удалось загрузить задачу');
+    }
+}
+
+function createTaskDetailModal() {
+    const modal = document.createElement('div');
+    modal.id = 'taskDetailModal';
+    modal.className = 'modal-overlay';
+    modal.innerHTML = `
+        <div class="modal modal-large">
+            <div class="modal-header">
+                <h2 class="modal-title" id="taskDetailTitle"></h2>
+                <button class="close-btn" onclick="closeModal('taskDetailModal')">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="task-detail-section">
+                    <label class="form-label">Описание</label>
+                    <p id="taskDetailDescription"></p>
+                </div>
+                <div class="task-detail-grid">
+                    <div class="task-detail-section">
+                        <label class="form-label">Статус</label>
+                        <select id="taskDetailStatus" class="form-select">
+                            <option value="TODO">To Do</option>
+                            <option value="IN_PROGRESS">In Progress</option>
+                            <option value="DONE">Done</option>
+                        </select>
+                    </div>
+                    <div class="task-detail-section">
+                        <label class="form-label">Приоритет</label>
+                        <p id="taskDetailPriority"></p>
+                    </div>
+                    <div class="task-detail-section">
+                        <label class="form-label">Исполнитель</label>
+                        <p id="taskDetailAssignee"></p>
+                    </div>
+                    <div class="task-detail-section">
+                        <label class="form-label">Создатель</label>
+                        <p id="taskDetailCreator"></p>
+                    </div>
+                    <div class="task-detail-section">
+                        <label class="form-label">Срок выполнения</label>
+                        <p id="taskDetailDueDate"></p>
+                    </div>
+                    <div class="task-detail-section">
+                        <label class="form-label">Создана</label>
+                        <p id="taskDetailCreatedAt"></p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-danger" id="deleteTaskBtn">Удалить</button>
+                <div>
+                    <button class="btn btn-secondary" onclick="closeModal('taskDetailModal')">Закрыть</button>
+                    <button class="btn btn-primary" id="updateTaskStatusBtn">Сохранить статус</button>
+                </div>
+            </div>
+        </div>
+    `;
+    return modal;
+}
+
+function fillTaskDetailModal(task) {
+    document.getElementById('taskDetailTitle').textContent = task.title;
+    document.getElementById('taskDetailDescription').textContent = task.description || 'Нет описания';
+    document.getElementById('taskDetailStatus').value = task.status;
+    document.getElementById('taskDetailPriority').textContent = task.priority;
+    document.getElementById('taskDetailAssignee').textContent = task.assignedToUsername || 'Не назначено';
+    document.getElementById('taskDetailCreator').textContent = task.createdByUsername;
+    document.getElementById('taskDetailDueDate').textContent = task.dueDate
+        ? new Date(task.dueDate).toLocaleDateString('ru-RU')
+        : 'Не указан';
+    document.getElementById('taskDetailCreatedAt').textContent = new Date(task.createdAt).toLocaleString('ru-RU');
+
+    document.getElementById('updateTaskStatusBtn').onclick = () => updateTaskStatus(task.taskId);
+    document.getElementById('deleteTaskBtn').onclick = () => deleteTask(task.taskId);
+}
+
+async function updateTaskStatus(taskId) {
+    const newStatus = document.getElementById('taskDetailStatus').value;
+
+    try {
+        const response = await authenticatedFetch(`/api/tasks/${taskId}/status`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ newStatus })
+        });
+
+        if (response.ok) {
+            closeModal('taskDetailModal');
+            await loadTasks();
+        } else {
+            alert('Не удалось обновить статус');
+        }
+    } catch (error) {
+        console.error('Failed to update status:', error);
+        alert('Ошибка при обновлении статуса');
+    }
+}
+
+async function deleteTask(taskId) {
+    if (!confirm('Удалить эту задачу?')) return;
+
+    try {
+        const response = await authenticatedFetch(`/api/tasks/${taskId}`, {
+            method: 'DELETE'
+        });
+
+        if (response.ok) {
+            closeModal('taskDetailModal');
+            await loadTasks();
+        } else {
+            alert('Не удалось удалить задачу');
+        }
+    } catch (error) {
+        console.error('Failed to delete task:', error);
+        alert('Ошибка при удалении задачи');
+    }
+}
+
+function openModal(modalId) {
+    const modal = document.getElementById(modalId);
+    modal.classList.add('active');
+
+    if (modalId === 'createTaskModal') {
+        loadTeamMembers();
+    }
+}
+
+function closeModal(modalId) {
+    document.getElementById(modalId).classList.remove('active');
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
 document.addEventListener('DOMContentLoaded', function () {
     loadUserData();
+    if (currentTeamId) {
+        loadTasks();
+    }
 });
