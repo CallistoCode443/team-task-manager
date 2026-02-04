@@ -1,17 +1,26 @@
+// STATE
 let currentTeamId = null;
 let userTeams = [];
+let currentTab = 'my-tasks';
+let currentStatus = null;
+let currentPriority = null;
 
-const teamSwitcher = document.getElementById('teamSwitcher');
-const teamSwitcherIcon = document.getElementById('teamSwitcherIcon');
-const teamsDropdown = document.getElementById('teamsDropdown');
-const teamsList = document.getElementById('teamsList');
-const teamsCount = document.getElementById('teamsCount');
-const createTeamBtn = document.getElementById('createTeamBtn');
-const createTeamForm = document.getElementById('createTeamForm');
-const userMenu = document.querySelector('.user-menu');
-const userDropdown = document.getElementById('userDropdown');
-const userDropdownIcon = document.getElementById('userDropdownIcon');
+// DOM ELEMENTS
+const elements = {
+    teamSwitcher: document.getElementById('teamSwitcher'),
+    teamSwitcherIcon: document.getElementById('teamSwitcherIcon'),
+    teamsDropdown: document.getElementById('teamsDropdown'),
+    teamsList: document.getElementById('teamsList'),
+    teamsCount: document.getElementById('teamsCount'),
+    userMenu: document.querySelector('.user-menu'),
+    userDropdown: document.getElementById('userDropdown'),
+    userDropdownIcon: document.getElementById('userDropdownIcon'),
+    createTaskForm: document.getElementById('createTaskForm'),
+    createTeamForm: document.getElementById('createTeamForm'),
+    priorityFilter: document.getElementById('priorityFilter')
+};
 
+// AUTHENTICATION & API
 async function authenticatedFetch(url, options = {}) {
     let token = sessionStorage.getItem('accessToken');
 
@@ -31,7 +40,6 @@ async function authenticatedFetch(url, options = {}) {
         if (refreshResponse.ok) {
             const data = await refreshResponse.json();
             sessionStorage.setItem('accessToken', data.accessToken);
-
             headers['Authorization'] = 'Bearer ' + data.accessToken;
             response = await fetch(url, { ...options, headers });
         } else {
@@ -43,37 +51,24 @@ async function authenticatedFetch(url, options = {}) {
     return response;
 }
 
-async function loadUserData() {
+async function logout() {
     try {
-        const userResponse = await authenticatedFetch('/api/users/me');
-
-        if (!userResponse.ok) {
-            throw new Error(`HTTP ${userResponse.status} on /me`);
-        }
-
-        const userData = await userResponse.json();
-        document.getElementById('username').textContent = userData.username;
-
-        const membershipsResponse = await authenticatedFetch('/api/teams/my');
-
-        if (!membershipsResponse.ok) {
-            console.warn('Failed to load memberships');
-            return;
-        }
-
-        const memberships = await membershipsResponse.json();
-
-        displayMemberships(memberships);
-
+        await fetch('/api/auth/logout', {
+            method: 'POST',
+            credentials: 'include'
+        });
+        sessionStorage.removeItem('accessToken');
+        window.location.href = '/login';
     } catch (error) {
-        console.error('Failed to load user data: ', error);
+        console.error('Failed to logout:', error);
+        window.location.href = '/login';
     }
 }
 
+// USER & TEAM MANAGEMENT
 async function loadUserData() {
     try {
         const userResponse = await authenticatedFetch('/api/users/me');
-
         if (!userResponse.ok) {
             throw new Error(`HTTP ${userResponse.status} on /me`);
         }
@@ -82,7 +77,6 @@ async function loadUserData() {
         document.getElementById('username').textContent = userData.username;
 
         const membershipsResponse = await authenticatedFetch('/api/teams/my');
-
         if (!membershipsResponse.ok) {
             console.warn('Failed to load memberships');
             return;
@@ -96,16 +90,19 @@ async function loadUserData() {
         }
 
         renderTeams(memberships);
-
+        
+        if (currentTeamId) {
+            loadTasks();
+        }
     } catch (error) {
         console.error('Failed to load user data:', error);
     }
 }
 
 function renderTeams(teams) {
-    if (!teamsList) return;
+    if (!elements.teamsList) return;
 
-    teamsList.innerHTML = '';
+    elements.teamsList.innerHTML = '';
 
     teams.forEach(team => {
         const roleClass = `role-${team.role.toLowerCase()}`;
@@ -117,7 +114,7 @@ function renderTeams(teams) {
         teamItem.dataset.teamId = team.teamId;
         teamItem.innerHTML = `
             <div class="team-item-info">
-                <div class="team-item-name">${team.teamName}</div>
+                <div class="team-item-name">${escapeHtml(team.teamName)}</div>
                 <div class="team-item-meta">
                     <span class="${roleClass}">${roleText}</span>
                 </div>
@@ -127,24 +124,33 @@ function renderTeams(teams) {
             </button>
         `;
 
-        teamsList.appendChild(teamItem);
+        teamItem.addEventListener('click', (e) => {
+            if (!e.target.closest('.team-action-btn')) {
+                selectTeam(team.teamId);
+                elements.teamsDropdown.classList.remove('active');
+                elements.teamSwitcher.classList.remove('active');
+                elements.teamSwitcherIcon.classList.remove('fa-chevron-up');
+                elements.teamSwitcherIcon.classList.add('fa-chevron-down');
+            }
+        });
+
+        elements.teamsList.appendChild(teamItem);
     });
 
     const createBtn = document.createElement('button');
     createBtn.className = 'create-team-btn';
-    createBtn.id = 'createTeamBtn';
     createBtn.innerHTML = '<i class="fas fa-plus-circle"></i> Создать новую команду';
     createBtn.addEventListener('click', () => {
-        openCreateTeamModal();
-        teamsDropdown.classList.remove('active');
-        teamSwitcher.classList.remove('active');
+        openModal('createTeamModal');
+        elements.teamsDropdown.classList.remove('active');
+        elements.teamSwitcher.classList.remove('active');
     });
-    teamsList.appendChild(createBtn);
+    elements.teamsList.appendChild(createBtn);
 
     const pluralForm = teams.length % 10 === 1 && teams.length % 100 !== 11 ? 'а' :
         teams.length % 10 >= 2 && teams.length % 10 <= 4 &&
             (teams.length % 100 < 10 || teams.length % 100 >= 20) ? 'ы' : '';
-    teamsCount.textContent = `${teams.length} команд${pluralForm}`;
+    elements.teamsCount.textContent = `${teams.length} команд${pluralForm}`;
 
     if (currentTeamId) {
         updateCurrentTeamDisplay();
@@ -181,258 +187,34 @@ function selectTeam(teamId) {
         selectedTeam.classList.add('active');
     }
 
-    loadTasks();
     updateCurrentTeamDisplay();
+    loadTasks();
 }
 
-if (teamSwitcher) {
-    teamSwitcher.addEventListener('click', function (e) {
-        e.stopPropagation();
-        teamsDropdown.classList.toggle('active');
-        teamSwitcher.classList.toggle('active');
-        teamSwitcherIcon.classList.toggle('fa-chevron-down');
-        teamSwitcherIcon.classList.toggle('fa-chevron-up');
-    });
-}
-
-if (userMenu) {
-    userMenu.addEventListener('click', function (e) {
-        e.stopPropagation();
-        userDropdown.classList.toggle('active');
-        userDropdownIcon.classList.toggle('fa-angle-up');
-    })
-}
-
-document.addEventListener('click', function (e) {
-    if (userMenu && userDropdown &&
-        !userMenu.contains(e.target) &&
-        !userDropdown.contains(e.target)) {
-        userDropdown.classList.remove('active');
-        userDropdownIcon.classList.remove('fa-angle-up');
-        userDropdownIcon.classList.add('fa-angle-down');
-    }
-});
-
-async function logout() {
-    try {
-        await fetch('/api/auth/logout', {
-            method: 'POST',
-            credentials: 'include'
-        });
-
-        sessionStorage.removeItem('accessToken');
-        window.location.href = '/login';
-    } catch (error) {
-        console.error('Failed to logout:', error);
-        window.location.href = '/login';
-    }
-}
-
-if (teamsList) {
-    teamsList.addEventListener('click', function (e) {
-        const teamItem = e.target.closest('.team-item');
-        if (!teamItem) return;
-
-        const teamId = teamItem.dataset.teamId;
-        selectTeam(teamId);
-
-        teamsDropdown.classList.remove('active');
-        teamSwitcher.classList.remove('active');
-        teamSwitcherIcon.classList.remove('fa-chevron-up');
-        teamSwitcherIcon.classList.add('fa-chevron-down');
-    });
-}
-
-document.addEventListener('click', function (e) {
-    if (teamSwitcher && teamsDropdown &&
-        !teamSwitcher.contains(e.target) &&
-        !teamsDropdown.contains(e.target)) {
-        teamsDropdown.classList.remove('active');
-        teamSwitcher.classList.remove('active');
-        teamSwitcherIcon.classList.remove('fa-chevron-up');
-        teamSwitcherIcon.classList.add('fa-chevron-down');
-    }
-});
-
-function openCreateTeamModal() {
-    const modal = document.getElementById('createTeamModal');
-    modal.classList.add('active');
-    document.getElementById('teamNameInput').focus();
-}
-
-function closeCreateTeamModal() {
-    const modal = document.getElementById('createTeamModal');
-    modal.classList.remove('active');
-    document.getElementById('createTeamForm').reset();
-    document.getElementById('createTeamError').style.display = 'none';
-}
-
-document.addEventListener('click', function (e) {
-    const modal = document.getElementById('createTeamModal');
-    if (e.target === modal) {
-        closeCreateTeamModal();
-    }
-});
-
+// TEAM CREATION
 async function createTeam(teamName) {
     try {
         const response = await authenticatedFetch('/api/teams/create', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ name: teamName })
         });
 
         if (response.ok) {
-            const teamId = await response.json();
-
-            closeCreateTeamModal();
-
+            closeModal('createTeamModal');
             await loadUserData();
-
             alert(`Команда "${teamName}" успешно создана!`);
-
-            return teamId;
         } else {
             const error = await response.json();
             throw new Error(error.message || 'Ошибка создания команды');
         }
     } catch (error) {
         console.error('Failed to create team:', error);
-        const errorDiv = document.getElementById('createTeamError');
-        errorDiv.textContent = error.message || 'Не удалось создать команду';
-        errorDiv.style.display = 'block';
+        alert(error.message || 'Не удалось создать команду');
     }
 }
 
-if (createTeamForm) {
-    createTeamForm.addEventListener('submit', async function (e) {
-        e.preventDefault();
-
-        const teamName = document.getElementById('teamNameInput').value.trim();
-
-        if (!teamName) {
-            const errorDiv = document.getElementById('createTeamError');
-            errorDiv.textContent = 'Введите название команды';
-            errorDiv.style.display = 'block';
-            return;
-        }
-
-        await createTeam(teamName);
-    });
-}
-
-async function openInviteModal() {
-    document.getElementById('inviteModal').classList.add('active');
-    document.getElementById('teamsDropdown').classList.remove('active');
-
-    await createInviteLink(currentTeamId, 5, 24);
-    await loadActiveInvites(currentTeamId);
-}
-
-function closeInviteModal() {
-    document.getElementById('inviteModal').classList.remove('active');
-}
-
-async function copyInviteLink() {
-    const linkInput = document.getElementById('inviteLink');
-    try {
-        linkInput.select();
-
-        await navigator.clipboard.writeText(linkInput.value);
-    } catch (error) {
-        console.error('Failed to clipboard', error);
-    }
-}
-
-async function generateInvite() {
-    let maxUses = document.getElementById('linkMaxUses').value;
-    let expiresInDays = document.getElementById('linkExpiry').value;
-
-    maxUses = maxUses === "0" ? null : parseInt(maxUses);
-    const expiresInHours = expiresInDays === "0" ? null : parseInt(expiresInDays) * 24;
-
-    await createInviteLink(currentTeamId, maxUses, expiresInHours);
-}
-
-async function createInviteLink(teamId, maxUses, expiresInHours) {
-    const response = await authenticatedFetch(`/api/teams/${teamId}/invites`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ maxUses, expiresInHours })
-    });
-
-    const invite = await response.json();
-
-    const inviteLink = document.getElementById('inviteLink');
-    inviteLink.value = invite.fullUrl;
-    await loadActiveInvites(currentTeamId);
-
-    console.log(`Invite link: ${invite.fullUrl}\nExpires: ${invite.expiresAt || 'Never'}\nMax uses: ${invite.maxUses || 'Unlimited'}`)
-}
-
-async function loadActiveInvites(teamId) {
-    const response = await authenticatedFetch(`/api/teams/${teamId}/invites`);
-    const invites = await response.json();
-
-    const container = document.getElementById('activeLinks');
-
-    container.querySelectorAll('.active-link-item').forEach(el => el.remove());
-
-    invites.forEach(invite => {
-        const item = createInviteElement(invite);
-        container.appendChild(item);
-    });
-}
-
-function createInviteElement(invite) {
-    const div = document.createElement('div');
-    div.className = 'active-link-item';
-
-    const expiresIn = invite.expiresAt
-        ? Math.ceil((new Date(invite.expiresAt) - Date.now()) / (1000 * 60 * 60 * 24))
-        : '∞';
-
-    const maxUsesText = invite.maxUses ? `Лимит: ${invite.maxUses}` : 'Без лимита';
-
-    div.innerHTML = `
-        <div class="active-link-info">
-            <div class="active-link-code">${invite.token}</div>
-            <div class="active-link-meta">
-                Использована ${invite.currentUses} раз • ${maxUsesText} • Истекает через ${expiresIn} дней
-            </div>
-        </div>
-        <button class="btn-icon-danger" onclick="revokeLink(${invite.id})" title="Отозвать">
-            <i class="fas fa-trash"></i>
-        </button>
-    `;
-    return div;
-}
-
-async function revokeLink(inviteId) {
-    if (!confirm('Отозвать ссылку?')) return;
-
-    await authenticatedFetch(`/api/teams/${currentTeamId}/invites/${inviteId}`, {
-        method: 'DELETE'
-    });
-
-    await loadActiveInvites(currentTeamId);
-}
-
-function openModal(modalId) {
-    document.getElementById(modalId).classList.add('active');
-}
-
-function closeModal(modalId) {
-    document.getElementById(modalId).classList.remove('active');
-}
-
-let currentTab = 'my-tasks';
-let currentStatus = null;
-let currentPriority = null;
-let allTasks = [];
-
+// TASK MANAGEMENT
 async function loadTasks() {
     if (!currentTeamId) {
         console.warn('No team selected');
@@ -454,9 +236,9 @@ async function loadTasks() {
 
     try {
         const response = await authenticatedFetch(`/api/tasks?${params.toString()}`);
-        allTasks = await response.json();
+        const tasks = await response.json();
 
-        renderTasks(allTasks);
+        renderTasks(tasks);
         updateTaskCounts();
     } catch (error) {
         console.error('Failed to load tasks:', error);
@@ -534,68 +316,6 @@ async function updateTaskCounts() {
     }
 }
 
-document.querySelectorAll('.tab').forEach(tab => {
-    tab.addEventListener('click', function () {
-        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-        this.classList.add('active');
-
-        currentTab = this.dataset.tab;
-        loadTasks();
-    });
-});
-
-document.querySelectorAll('.filter-btn[data-status]').forEach(btn => {
-    btn.addEventListener('click', function () {
-        document.querySelectorAll('.filter-btn[data-status]').forEach(b => b.classList.remove('active'));
-        this.classList.add('active');
-
-        currentStatus = this.dataset.status === 'ALL' ? null : this.dataset.status;
-        loadTasks();
-    });
-});
-
-document.getElementById('priorityFilter').addEventListener('change', function () {
-    currentPriority = this.value === 'ALL' ? null : this.value;
-    loadTasks();
-});
-
-
-document.getElementById('createTaskForm').addEventListener('submit', async function (e) {
-    e.preventDefault();
-
-    const formData = {
-        teamId: currentTeamId,
-        title: this.querySelector('input[placeholder="Enter task title..."]').value,
-        description: this.querySelector('textarea').value || null,
-        assignedToId: parseInt(this.querySelector('.form-select').value) || null,
-        priority: this.querySelectorAll('.form-select')[1].value,
-        dueDate: this.querySelector('input[type="date"]').value
-            ? new Date(this.querySelector('input[type="date"]').value).toISOString()
-            : null
-    };
-
-    try {
-        const response = await authenticatedFetch('/api/tasks', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(formData)
-        });
-
-        if (response.ok) {
-            closeModal('createTaskModal');
-            this.reset();
-            await loadTasks();
-        } else {
-            const error = await response.json();
-            alert('Ошибка создания задачи: ' + (error.message || 'Неизвестная ошибка'));
-        }
-    } catch (error) {
-        console.error('Failed to create task:', error);
-        alert('Не удалось создать задачу');
-    }
-});
-
-
 async function loadTeamMembers() {
     if (!currentTeamId) return;
 
@@ -604,12 +324,12 @@ async function loadTeamMembers() {
         const members = await response.json();
 
         const select = document.querySelector('#createTaskForm .form-select');
-        select.innerHTML = '<option value="">Select assignee...</option>';
+        select.innerHTML = '<option value="">Выберите исполнителя...</option>';
 
         members.forEach(member => {
             const option = document.createElement('option');
             option.value = member.userId;
-            option.textContent = member.username || member.email;
+            option.textContent = member.username;
             select.appendChild(option);
         });
     } catch (error) {
@@ -617,6 +337,7 @@ async function loadTeamMembers() {
     }
 }
 
+// TASK DETAIL MODAL
 async function openTaskDetailModal(taskId) {
     try {
         const response = await authenticatedFetch(`/api/tasks/${taskId}`);
@@ -684,7 +405,7 @@ function createTaskDetailModal() {
             </div>
             <div class="modal-footer">
                 <button class="btn btn-danger" id="deleteTaskBtn">Удалить</button>
-                <div>
+                <div style="display: flex; gap: 0.75rem;">
                     <button class="btn btn-secondary" onclick="closeModal('taskDetailModal')">Закрыть</button>
                     <button class="btn btn-primary" id="updateTaskStatusBtn">Сохранить статус</button>
                 </div>
@@ -715,7 +436,7 @@ async function updateTaskStatus(taskId) {
 
     try {
         const response = await authenticatedFetch(`/api/tasks/${taskId}/status`, {
-            method: 'PUT',
+            method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ newStatus })
         });
@@ -752,6 +473,113 @@ async function deleteTask(taskId) {
     }
 }
 
+// INVITE MODAL
+function openInviteModal() {
+    openModal('inviteModal');
+    elements.teamsDropdown.classList.remove('active');
+    loadActiveInvites(currentTeamId);
+}
+
+async function copyInviteLink() {
+    const linkInput = document.getElementById('inviteLink');
+    try {
+        linkInput.select();
+        await navigator.clipboard.writeText(linkInput.value);
+        alert('Ссылка скопирована!');
+    } catch (error) {
+        console.error('Failed to copy:', error);
+    }
+}
+
+async function generateInvite() {
+    let maxUses = document.getElementById('linkMaxUses').value;
+    let expiresInDays = document.getElementById('linkExpiry').value;
+
+    maxUses = maxUses === "0" ? null : parseInt(maxUses);
+    const expiresInHours = expiresInDays === "0" ? null : parseInt(expiresInDays) * 24;
+
+    await createInviteLink(currentTeamId, maxUses, expiresInHours);
+}
+
+async function createInviteLink(teamId, maxUses, expiresInHours) {
+    try {
+        const response = await authenticatedFetch(`/api/teams/${teamId}/invites`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ maxUses, expiresInHours })
+        });
+
+        const invite = await response.json();
+
+        const inviteLink = document.getElementById('inviteLink');
+        inviteLink.value = invite.fullUrl;
+
+        await loadActiveInvites(teamId);
+
+        console.log(`Invite link: ${invite.fullUrl}\nExpires: ${invite.expiresAt || 'Never'}\nMax uses: ${invite.maxUses || 'Unlimited'}`);
+    } catch (error) {
+        console.error('Failed to create invite:', error);
+        alert('Не удалось создать ссылку');
+    }
+}
+
+async function loadActiveInvites(teamId) {
+    try {
+        const response = await authenticatedFetch(`/api/teams/${teamId}/invites`);
+        const invites = await response.json();
+
+        const container = document.querySelector('.active-links');
+        container.querySelectorAll('.active-link-item').forEach(el => el.remove());
+
+        invites.forEach(invite => {
+            const item = createInviteElement(invite);
+            container.appendChild(item);
+        });
+    } catch (error) {
+        console.error('Failed to load invites:', error);
+    }
+}
+
+function createInviteElement(invite) {
+    const div = document.createElement('div');
+    div.className = 'active-link-item';
+
+    const expiresIn = invite.expiresAt
+        ? Math.ceil((new Date(invite.expiresAt) - Date.now()) / (1000 * 60 * 60 * 24))
+        : '∞';
+
+    const maxUsesText = invite.maxUses ? `Лимит: ${invite.maxUses}` : 'Без лимита';
+
+    div.innerHTML = `
+        <div class="active-link-info">
+            <div class="active-link-code">${invite.token}</div>
+            <div class="active-link-meta">
+                Использована ${invite.currentUses} раз • ${maxUsesText} • Истекает через ${expiresIn} дней
+            </div>
+        </div>
+        <button class="btn-icon-danger" onclick="revokeLink(${invite.id})" title="Отозвать">
+            <i class="fas fa-trash"></i>
+        </button>
+    `;
+    return div;
+}
+
+async function revokeLink(inviteId) {
+    if (!confirm('Отозвать эту ссылку?')) return;
+
+    try {
+        await authenticatedFetch(`/api/teams/${currentTeamId}/invites/${inviteId}`, {
+            method: 'DELETE'
+        });
+
+        await loadActiveInvites(currentTeamId);
+    } catch (error) {
+        console.error('Failed to revoke invite:', error);
+        alert('Не удалось отозвать ссылку');
+    }
+}
+
+// MODAL UTILITIES
 function openModal(modalId) {
     const modal = document.getElementById(modalId);
     modal.classList.add('active');
@@ -759,21 +587,170 @@ function openModal(modalId) {
     if (modalId === 'createTaskModal') {
         loadTeamMembers();
     }
+    
+    if (modalId === 'createTeamModal') {
+        setTimeout(() => document.getElementById('teamNameInput')?.focus(), 100);
+    }
 }
 
 function closeModal(modalId) {
-    document.getElementById(modalId).classList.remove('active');
+    const modal = document.getElementById(modalId);
+    modal.classList.remove('active');
+    
+    // Очистка форм при закрытии
+    if (modalId === 'createTaskModal' && elements.createTaskForm) {
+        elements.createTaskForm.reset();
+    }
+    
+    if (modalId === 'createTeamModal' && elements.createTeamForm) {
+        elements.createTeamForm.reset();
+    }
 }
 
+// UTILITY FUNCTIONS
 function escapeHtml(text) {
     const div = document.createElement('div');
     div.textContent = text;
     return div.innerHTML;
 }
 
-document.addEventListener('DOMContentLoaded', function () {
-    loadUserData();
-    if (currentTeamId) {
-        loadTasks();
+// EVENT LISTENERS
+function initializeEventListeners() {
+    // Team Switcher
+    if (elements.teamSwitcher) {
+        elements.teamSwitcher.addEventListener('click', function (e) {
+            e.stopPropagation();
+            elements.teamsDropdown.classList.toggle('active');
+            elements.teamSwitcher.classList.toggle('active');
+            elements.teamSwitcherIcon.classList.toggle('fa-chevron-down');
+            elements.teamSwitcherIcon.classList.toggle('fa-chevron-up');
+        });
     }
+
+    // User Menu
+    if (elements.userMenu) {
+        elements.userMenu.addEventListener('click', function (e) {
+            e.stopPropagation();
+            elements.userDropdown.classList.toggle('active');
+            elements.userDropdownIcon.classList.toggle('fa-angle-up');
+            elements.userDropdownIcon.classList.toggle('fa-angle-down');
+        });
+    }
+
+    // Close dropdowns on outside click
+    document.addEventListener('click', function (e) {
+        if (elements.userMenu && elements.userDropdown &&
+            !elements.userMenu.contains(e.target) &&
+            !elements.userDropdown.contains(e.target)) {
+            elements.userDropdown.classList.remove('active');
+            elements.userDropdownIcon.classList.remove('fa-angle-up');
+            elements.userDropdownIcon.classList.add('fa-angle-down');
+        }
+
+        if (elements.teamSwitcher && elements.teamsDropdown &&
+            !elements.teamSwitcher.contains(e.target) &&
+            !elements.teamsDropdown.contains(e.target)) {
+            elements.teamsDropdown.classList.remove('active');
+            elements.teamSwitcher.classList.remove('active');
+            elements.teamSwitcherIcon.classList.remove('fa-chevron-up');
+            elements.teamSwitcherIcon.classList.add('fa-chevron-down');
+        }
+    });
+
+    // Tabs
+    document.querySelectorAll('.tab').forEach(tab => {
+        tab.addEventListener('click', function () {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            this.classList.add('active');
+
+            currentTab = this.dataset.tab;
+            loadTasks();
+        });
+    });
+
+    // Status Filters
+    document.querySelectorAll('.filter-btn[data-status]').forEach(btn => {
+        btn.addEventListener('click', function () {
+            document.querySelectorAll('.filter-btn[data-status]').forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+
+            currentStatus = this.dataset.status === 'ALL' ? null : this.dataset.status;
+            loadTasks();
+        });
+    });
+
+    // Priority Filter
+    if (elements.priorityFilter) {
+        elements.priorityFilter.addEventListener('change', function () {
+            currentPriority = this.value === 'ALL' ? null : this.value;
+            loadTasks();
+        });
+    }
+
+    // Create Task Form
+    if (elements.createTaskForm) {
+        elements.createTaskForm.addEventListener('submit', async function (e) {
+            e.preventDefault();
+
+            const formData = {
+                teamId: currentTeamId,
+                title: this.querySelector('input[placeholder="Enter task title..."]').value,
+                description: this.querySelector('textarea').value || null,
+                assignedToId: parseInt(this.querySelector('.form-select').value) || null,
+                priority: this.querySelectorAll('.form-select')[1].value,
+                dueDate: this.querySelector('input[type="date"]').value
+                    ? new Date(this.querySelector('input[type="date"]').value).toISOString()
+                    : null
+            };
+
+            try {
+                const response = await authenticatedFetch('/api/tasks', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(formData)
+                });
+
+                if (response.ok) {
+                    closeModal('createTaskModal');
+                    this.reset();
+                    await loadTasks();
+                } else {
+                    const error = await response.json();
+                    alert('Ошибка создания задачи: ' + (error.message || 'Неизвестная ошибка'));
+                }
+            } catch (error) {
+                console.error('Failed to create task:', error);
+                alert('Не удалось создать задачу');
+            }
+        });
+    }
+
+    // Create Team Form
+    if (elements.createTeamForm) {
+        elements.createTeamForm.addEventListener('submit', async function (e) {
+            e.preventDefault();
+
+            const teamName = document.getElementById('teamNameInput').value.trim();
+
+            if (!teamName) {
+                alert('Введите название команды');
+                return;
+            }
+
+            await createTeam(teamName);
+        });
+    }
+
+    // Modal close on overlay click
+    document.addEventListener('click', function (e) {
+        if (e.target.classList.contains('modal-overlay')) {
+            e.target.classList.remove('active');
+        }
+    });
+}
+
+// INITIALIZATION
+document.addEventListener('DOMContentLoaded', function () {
+    initializeEventListeners();
+    loadUserData();
 });

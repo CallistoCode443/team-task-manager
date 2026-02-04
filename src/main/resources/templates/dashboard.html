@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 
 <head>
     <meta charset="UTF-8">
@@ -40,15 +40,15 @@
                 </div>
             </div>
         </div>
+
         <div class="header-right">
             <div class="notifications">
                 <i class="fa-solid fa-bell"></i>
-                <!-- TODO: количество уведомлений -->
                 <span class="notification-badge"></span>
             </div>
+
             <div class="user-menu">
-                <!-- TODO: сделать динамичские аватарки -->
-                <img class="user-avatar" th:src="@{/images/unknown-user-avatar.webp}" alt="UN">
+                <img class="user-avatar" th:src="@{/images/unknown-user-avatar.webp}" alt="Avatar">
                 <div>
                     <div class="user-username" id="username">Unknown</div>
                 </div>
@@ -56,7 +56,7 @@
             </div>
 
             <div class="user-dropdown" id="userDropdown">
-                <button class="logout-btn" id="logoutBtn" onclick="logout()">
+                <button class="logout-btn" onclick="logout()">
                     <i class="fa-solid fa-right-from-bracket"></i>
                     Выйти
                 </button>
@@ -64,96 +64,111 @@
         </div>
     </header>
 
+    <!-- MAIN CONTENT -->
     <div class="main">
         <div class="main-header">
-            <h1 class="main-title">Tasks</h1>
-            <button class="btn-add-task" onclick="openModal('createTaskModal')">+ Add Task</button>
+            <h1 class="main-title">Задачи</h1>
+            <button class="btn-add-task" onclick="openModal('createTaskModal')">
+                <i class="fas fa-plus"></i> Добавить задачу
+            </button>
         </div>
+
         <div class="tabs">
             <button class="tab active" data-tab="my-tasks">
                 Мои задачи
-                <span class="tab-badge" id="myTaskCount"></span>
+                <span class="tab-badge" id="myTaskCount">0</span>
             </button>
             <button class="tab" data-tab="created-by-me">
                 Созданные мной
-                <span class="tab-badge" id="createdTaskCount"></span>
+                <span class="tab-badge" id="createdTaskCount">0</span>
             </button>
             <button class="tab" data-tab="all-tasks">
                 Все задачи
-                <span class="tab-badge" id="allTeamTasks"></span>
+                <span class="tab-badge" id="allTeamTasks">0</span>
             </button>
         </div>
 
         <div class="filters">
             <div class="filter-group">
-                <button class="filter-btn active" data-status="ALL">All</button>
-                <button class="filter-btn" data-status="TODO">To Do</button>
-                <button class="filter-btn" data-status="IN_PROGRESS">In Progress</button>
-                <button class="filter-btn" data-status="DONE">Done</button>
+                <button class="filter-btn active" data-status="ALL">Все</button>
+                <button class="filter-btn" data-status="TODO">К выполнению</button>
+                <button class="filter-btn" data-status="IN_PROGRESS">В процессе</button>
+                <button class="filter-btn" data-status="DONE">Выполнено</button>
             </div>
 
             <div class="filter-group">
                 <select id="priorityFilter" class="filter-btn">
-                    <option value="ALL">All Priorities</option>
-                    <option value="HIGH">High Priority</option>
-                    <option value="MEDIUM">Medium Priority</option>
-                    <option value="LOW">Low Priority</option>
+                    <option value="ALL">Все приоритеты</option>
+                    <option value="HIGH">Высокий</option>
+                    <option value="MEDIUM">Средний</option>
+                    <option value="LOW">Низкий</option>
                 </select>
             </div>
         </div>
 
         <div class="tasks-grid" id="tasksContainer">
-
+            <!-- Задачи будут загружаться динамически -->
         </div>
     </div>
 
+    <!-- MODAL: CREATE TASK -->
     <div class="modal-overlay" id="createTaskModal">
         <div class="modal">
             <div class="modal-header">
                 <h2 class="modal-title">Создать новую задачу</h2>
                 <button class="close-btn" onclick="closeModal('createTaskModal')">×</button>
             </div>
+
             <form id="createTaskForm">
                 <div class="form-group">
                     <label class="form-label">Название *</label>
                     <input type="text" class="form-input" placeholder="Enter task title..." required>
                 </div>
+
                 <div class="form-group">
-                    <label class="form-label">Описание/label>
+                    <label class="form-label">Описание</label>
                     <textarea class="form-textarea" placeholder="Add task description..."></textarea>
                 </div>
+
                 <div class="form-group">
-                    <label class="form-label">Кому назначить *</label>
-                    <select class="form-select" required>
- 
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Приоритет</label>
+                    <label class="form-label">Кому назначить</label>
                     <select class="form-select">
-                        <option value="LOW">Low</option>
-                        <option value="MEDIUM" selected>Medium</option>
-                        <option value="HIGH">High</option>
+                        <option value="">Выберите исполнителя...</option>
                     </select>
                 </div>
+
+                <div class="form-group">
+                    <label class="form-label">Приоритет *</label>
+                    <select class="form-select" required>
+                        <option value="LOW">Низкий</option>
+                        <option value="MEDIUM" selected>Средний</option>
+                        <option value="HIGH">Высокий</option>
+                    </select>
+                </div>
+
                 <div class="form-group">
                     <label class="form-label">Срок выполнения</label>
                     <input type="date" class="form-input">
                 </div>
+
                 <div class="btn-group">
-                    <button type="button" class="btn btn-secondary"
-                        onclick="closeModal('createTaskModal')">Отмена</button>
-                    <button type="submit" class="btn btn-primary">Создать задачу</button>
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('createTaskModal')">
+                        Отмена
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        Создать задачу
+                    </button>
                 </div>
             </form>
         </div>
     </div>
 
+    <!-- MODAL: CREATE TEAM -->
     <div class="modal-overlay" id="createTeamModal">
         <div class="modal">
             <div class="modal-header">
                 <h2 class="modal-title">Создать новую команду</h2>
-                <button class="close-btn" onclick="closeCreateTeamModal()">×</button>
+                <button class="close-btn" onclick="closeModal('createTeamModal')">×</button>
             </div>
 
             <form id="createTeamForm">
@@ -164,7 +179,7 @@
                 </div>
 
                 <div class="btn-group">
-                    <button type="button" class="btn btn-secondary" onclick="closeCreateTeamModal()">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('createTeamModal')">
                         Отмена
                     </button>
                     <button type="submit" class="btn btn-primary">
@@ -175,82 +190,75 @@
         </div>
     </div>
 
+    <!-- MODAL: INVITE -->
     <div class="modal-overlay" id="inviteModal">
         <div class="modal modal-large">
             <div class="modal-header">
                 <h2 class="modal-title">Пригласить участников</h2>
-                <button class="close-btn" onclick="closeInviteModal()">×</button>
+                <button class="close-btn" onclick="closeModal('inviteModal')">×</button>
             </div>
 
-            <div class="tabs">
-                <button class="tab-btn active">
-                    <i class="fas fa-link"></i> Пригласительная ссылка
-                </button>
-            </div>
+            <div class="modal-body">
+                <div class="invite-description">
+                    <i class="fas fa-info-circle"></i>
+                    Поделитесь этой ссылкой с людьми, которых хотите пригласить в команду.
+                </div>
 
-            <div class="tab-content active" id="linkTab">
-                <div class="invite-link-section">
-                    <p class="invite-description">
-                        <i class="fas fa-info-circle"></i>
-                        Поделитесь этой ссылкой с людьми, которых хотите пригласить в команду.
-                    </p>
+                <div class="invite-link-box">
+                    <input type="text" class="invite-link-input" id="inviteLink" value="Создайте ссылку для приглашения"
+                        readonly>
+                    <button class="btn btn-icon" onclick="copyInviteLink()" title="Копировать">
+                        <i class="fas fa-copy"></i>
+                    </button>
+                </div>
 
-                    <div class="invite-link-box">
-                        <input type="text" class="invite-link-input" id="inviteLink"
-                            value="https://teamtaskmanager.com/invite/abc123xyz456" readonly>
-                        <button class="btn btn-icon" onclick="copyInviteLink()" title="Копировать">
-                            <i class="fas fa-copy"></i>
-                        </button>
-                    </div>
+                <div class="invite-actions">
+                    <button class="btn btn-secondary" onclick="generateInvite()">
+                        <i class="fas fa-refresh"></i> Создать новую ссылку
+                    </button>
+                    <button class="btn btn-secondary">
+                        <i class="fas fa-share-nodes"></i> Поделиться
+                    </button>
+                </div>
 
-                    <div class="invite-actions">
-                        <button class="btn btn-secondary" onclick="generateInvite()">
-                            <i class="fas fa-refresh"></i> Создать новую ссылку
-                        </button>
-                        <!-- TODO: Добавить возможость отправить ссылку в мессенджеры и т.д. -->
-                        <button class="btn btn-secondary">
-                            <i class="fas fa-share-nodes"></i> Поделиться
-                        </button>
-                    </div>
+                <div class="invite-settings">
+                    <h3 class="settings-title">Настройки приглашения</h3>
 
-                    <div class="invite-settings">
-                        <h3 class="settings-title">Настройки приглашения</h3>
-
-                        <div class="setting-item">
-                            <div class="setting-info">
-                                <label class="setting-label">Срок действия</label>
-                                <span class="setting-description">Ссылка перестанет работать через указанное
-                                    время</span>
-                            </div>
-                            <select class="setting-select" id="linkExpiry">
-                                <option value="1">1 день</option>
-                                <option value="7" selected>7 дней</option>
-                                <option value="30">30 дней</option>
-                                <option value="0">Без ограничений</option>
-                            </select>
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <label class="setting-label">Срок действия</label>
+                            <span class="setting-description">Ссылка перестанет работать через указанное время</span>
                         </div>
+                        <select class="setting-select" id="linkExpiry">
+                            <option value="1">1 день</option>
+                            <option value="7" selected>7 дней</option>
+                            <option value="30">30 дней</option>
+                            <option value="0">Без ограничений</option>
+                        </select>
+                    </div>
 
-                        <div class="setting-item">
-                            <div class="setting-info">
-                                <label class="setting-label">Максимум использований</label>
-                                <span class="setting-description">Сколько раз можно использовать эту ссылку</span>
-                            </div>
-                            <select class="setting-select" id="linkMaxUses">
-                                <option value="1">1 раз</option>
-                                <option value="5">5 раз</option>
-                                <option value="10">10 раз</option>
-                                <option value="0" selected>Без ограничений</option>
-                            </select>
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <label class="setting-label">Максимум использований</label>
+                            <span class="setting-description">Сколько раз можно использовать эту ссылку</span>
                         </div>
+                        <select class="setting-select" id="linkMaxUses">
+                            <option value="1">1 раз</option>
+                            <option value="5">5 раз</option>
+                            <option value="10">10 раз</option>
+                            <option value="0" selected>Без ограничений</option>
+                        </select>
                     </div>
+                </div>
 
-                    <div class="active-links" id="activeLinks">
-                        <h3 class="settings-title">Активные ссылки</h3>
-                    </div>
+                <div class="active-links" id="activeLinks">
+                    <h3 class="settings-title">Активные ссылки</h3>
+                    <!-- Активные ссылки будут загружаться динамически -->
                 </div>
             </div>
         </div>
     </div>
+
 </body>
 
 </html>
